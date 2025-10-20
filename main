@@ -1,0 +1,71 @@
+function copyDataFiles() {
+ // === CONFIGURATION ===
+ var sheetName = "Sheet1"; // should be the tab of the sheet
+ var parentFolderId = "18BwKm9s3hbfV-KriXPkiaziZJzMIkmfC"; // should be the ID after drive.google.com/folders/....[HERE]
+ // https://drive.google.com/drive/folders/18BwKm9s3hbfV-KriXPkiaziZJzMIkmfC
+
+
+ var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+ if (!sheet) {
+   throw new Error("Sheet with name '" + sheetName + "' not found. Check your tab name.");
+ }
+ var data = sheet.getDataRange().getValues(); //Current columns: [File, Type, Train/Test/Val]
+
+
+ var parentFolder = DriveApp.getFolderById(parentFolderId);
+
+
+ // Create subfolders (if already created, finds them)
+ var trainFolder = getOrCreateFolder(parentFolder, "train");
+ var testFolder = getOrCreateFolder(parentFolder, "test");
+ var validateFolder = getOrCreateFolder(parentFolder, "val");
+
+
+ // === PROCESS ROWS OF SPREADSHEET ===
+ for (var i = 1; i < data.length; i++) { // skip header
+   var fileUrl = data[i][0];     // column A: File link
+   var splitType = data[i][2];   // column C: Train/Test/Val
+
+
+   if (!fileUrl || !splitType) continue;
+
+
+   try {
+     //getting fileId from the URL
+     var fileIdMatch = fileUrl.match(/[-\w]{25,}/);
+     if (!fileIdMatch) {
+       Logger.log("Invalid link at row " + (i+1));
+       continue;
+     }
+     var fileId = fileIdMatch[0];
+     var file = DriveApp.getFileById(fileId);
+
+
+     //destination folder
+     var destFolder;
+     if (splitType.toLowerCase() === "train") destFolder = trainFolder;
+     else if (splitType.toLowerCase() === "test") destFolder = testFolder;
+     else if (splitType.toLowerCase() === "val") destFolder = validateFolder;
+     else {
+       Logger.log("Unknown split type at row " + (i+1));
+       continue;
+     }
+
+
+     file.makeCopy(file.getName(), destFolder);
+   } catch (e) {
+     Logger.log("Error with row " + (i+1) + ": " + e);
+   }
+ }
+}
+
+
+//Get or create folder
+function getOrCreateFolder(parent, name) {
+ var folders = parent.getFoldersByName(name);
+ if (folders.hasNext()) {
+   return folders.next();
+ } else {
+   return parent.createFolder(name);
+ }
+}
